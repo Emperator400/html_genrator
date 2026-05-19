@@ -404,18 +404,55 @@
             iframe.contentWindow.document.close();
         }
 
+        function openPrintWindow(html) {
+            const printWin = window.open('', '_blank');
+            if (!printWin) {
+                alert('Pop-ups sind blockiert. Bitte erlauben Sie Pop-ups für diese Seite, um PDFs zu exportieren.');
+                return;
+            }
+            printWin.document.open();
+            printWin.document.write(html);
+            printWin.document.close();
+            printWin.focus();
+
+            let printed = false;
+            const doPrint = () => {
+                if (!printed) {
+                    printed = true;
+                    printWin.print();
+                }
+            };
+            printWin.onload = doPrint;
+            setTimeout(doPrint, 800);
+        }
+
         function printTemplate() {
+            const templateSelect = document.getElementById('templateSelect');
+            const bgSelect = document.getElementById('bgSelect');
             const moduleName = document.getElementById('moduleInput').value.trim() || "Notiz";
-            const templateName = document.getElementById('templateSelect').options[document.getElementById('templateSelect').selectedIndex].text;
-            const bgName = document.getElementById('bgSelect').options[document.getElementById('bgSelect').selectedIndex].text;
+            const templateName = templateSelect.options[templateSelect.selectedIndex].text;
+            const bgName = bgSelect.options[bgSelect.selectedIndex].text;
             const cleanFileName = `${moduleName}_-_${templateName}_-_${bgName}`.replace(/[()]/g, '').replace(/[\/\\]/g, '-').replace(/\s+/g, '_');
 
-            const iframe = document.getElementById('previewFrame');
-            const originalTitle = document.title;
-            document.title = cleanFileName;
-            iframe.contentWindow.document.title = cleanFileName;
-            iframe.contentWindow.print();
-            document.title = originalTitle;
+            const tplFunctionName = templateSelect.value;
+            const bgClass = bgSelect.value;
+            const color = document.getElementById('accentColor').value;
+            const module = document.getElementById('moduleInput').value;
+            const topic = document.getElementById('topicInput').value;
+
+            let templateHTML = "";
+            if (typeof window[tplFunctionName] === "function") {
+                templateHTML = window[tplFunctionName](color).html;
+            }
+
+            const fullHTML = `<!DOCTYPE html><html><head>${getBaseCSS()}<title>${cleanFileName}</title></head>
+                <body class="${bgClass}">
+                    ${getBackgroundSVG(bgClass)}
+                    ${getHeaderHTML(color, module, topic)}
+                    ${templateHTML}
+                </body></html>`;
+
+            openPrintWindow(fullHTML);
         }
 
         function printAllAsNotebook() {
@@ -438,7 +475,10 @@
                 </div>`;
             }
 
+            const cleanFileName = `${module}_-_Master_Notebook`.replace(/[()]/g, '').replace(/[\/\\]/g, '-').replace(/\s+/g, '_');
+
             const fullHTML = `<!DOCTYPE html><html><head>${getBaseCSS()}
+                <title>${cleanFileName}</title>
                 <style>
                     .page-container { width:210mm; height:297mm; position:relative; overflow:hidden; page-break-after:always; }
                     .page-container:last-child { page-break-after:auto; }
@@ -446,21 +486,7 @@
                 </style></head>
                 <body>${notebookHTML}</body></html>`;
 
-            const cleanFileName = `${module}_-_Master_Notebook`.replace(/[()]/g, '').replace(/[\/\\]/g, '-').replace(/\s+/g, '_');
-            const iframe = document.getElementById('previewFrame');
-            const originalTitle = document.title;
-            document.title = cleanFileName;
-
-            iframe.contentWindow.document.open();
-            iframe.contentWindow.document.write(fullHTML);
-            iframe.contentWindow.document.close();
-
-            setTimeout(() => {
-                iframe.contentWindow.document.title = cleanFileName;
-                iframe.contentWindow.print();
-                updatePreview();
-                document.title = originalTitle;
-            }, 500);
+            openPrintWindow(fullHTML);
         }
 
         updateZoom();
